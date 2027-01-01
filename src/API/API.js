@@ -78,7 +78,7 @@ class API {
       if (Object.prototype.hasOwnProperty.call(obj, key)) {
         let val = obj[key];
         // Exclude specific sensitivity fields
-        if (typeof val === 'string' && !['password', 'email', 'role', 'avatar', 'image', 'date', 'icon', 'user', 'tariff'].some(k => key.toLowerCase().includes(k))) {
+        if (typeof val === 'string' && !['password', 'email', 'avatar', 'image', 'date', 'icon', 'user', 'tariff'].some(k => key.toLowerCase().includes(k))) {
           val = val.toUpperCase();
         } else if (typeof val === 'object') {
           val = this.uppercasePayload(val);
@@ -151,35 +151,25 @@ class API {
               } else if (
                 error.response?.data?.message
               ) {
-                const msgStr = String(error.response.data.message);
-                if (msgStr.includes("SQLSTATE") || msgStr.includes("personal_access_tokens") || msgStr.includes("Connection:")) {
-                  toast.error("Database server busy. Please refresh or try again.");
-                } else {
-                  toast.error(msgStr);
-                }
+                toast.error(`${error.response.data.message}`);
               } else if (
                 error.response?.data?.messages
               ) {
-                const msgStr = String(error.response.data.messages);
-                if (msgStr.includes("SQLSTATE") || msgStr.includes("personal_access_tokens") || msgStr.includes("Connection:")) {
-                  toast.error("Database server busy. Please refresh or try again.");
-                } else {
-                  toast.error(msgStr);
-                }
+                toast.error(`${error.response.data.messages}`);
               } else if (err?.status === 401) {
-                toast.error(`${errData?.errors || errData?.message || "Unauthorized"}`);
+                localStorage.removeItem("token");
+                localStorage.removeItem("user");
+                toast.error(`${errData?.errors || errData?.message || "Session expired or Unauthorized. Please log in again."}`);
+                if (window.location.pathname !== "/login") {
+                  window.location.href = "/login";
+                }
               } else if (err?.status === 422) {
-                const errors = error.response?.data?.errors;
-                if (errors && typeof errors === 'object') {
+                const errors = error.response.data.errors;
+                if (typeof errors === 'object') {
                   const firstErr = Object.values(errors)[0];
                   toast.error(Array.isArray(firstErr) ? firstErr[0] : String(firstErr));
-                } else if (errors) {
-                  toast.error(String(errors));
-                } else if (error.response?.data?.error) {
-                  // Controllers that answer {"error": "..."} (e.g. reservation update)
-                  toast.error(String(error.response.data.error));
                 } else {
-                  toast.error("Request could not be processed.");
+                  toast.error(String(errors));
                 }
               }
           }
@@ -197,10 +187,10 @@ class API {
     headers["Authorization"] = localStorage.getItem("token");
     const token = localStorage.getItem("token");
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    // A file upload (FormData): no JSON content type, the browser sets multipart with its boundary.
-    // (With "application/json" axios turns the FormData into JSON and the file never reaches the server.)
+    // FormData (photo uploads): let the browser set multipart/form-data with its boundary
     if (typeof FormData !== "undefined" && data instanceof FormData) {
       delete headers["Content-Type"];
+      return headers;
     }
     if (data) {
       if (data.isMultipart) {
